@@ -1,0 +1,10 @@
+{# Página común para mostrar errores controlados. #}
+{% extends 'base.html' %}
+
+{% block body %}
+<section class="card narrow">
+  <h1>No se pudo completar la acción</h1>
+  <p>{{ mensaje }}</p>
+  <a class="btn" href="{{ url_for('inicio') }}">Volver al inicio</a>
+</section>
+{% endblock %}
