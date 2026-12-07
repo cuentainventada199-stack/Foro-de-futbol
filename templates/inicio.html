@@ -1,0 +1,33 @@
+{# Portada del foro y acceso a las cuentas. #}
+{% extends 'base.html' %}
+
+{% block body %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">LA COMUNIDAD DEL FÚTBOL</p>
+    <h1>El partido termina.<br>El debate continúa.</h1>
+    <p>Comparte tu opinión, analiza partidos y conversa con otros aficionados. Tu equipo, tus ideas, tu foro.</p>
+    <a class="btn" href="{{ url_for('registro') }}">Únete a la comunidad</a>
+    <a class="outline" href="{{ url_for('login') }}">Entrar al foro</a>
+  </div>
+  
+  <div class="pitch" aria-hidden="true">
+    <div class="half"></div>
+    <div class="circle"></div>
+    <div class="area left"></div>
+    <div class="area right"></div>
+  </div>
+</section>
+
+<h2>¿De qué hablamos?</h2>
+
+<div class="tiles">
+  {% for c in categorias %}
+  <article class="card">
+    <span class="tag">0{{ loop.index }}</span>
+    <h3>{{ c }}</h3>
+    <p>{{ ['Toda la actualidad del campeonato español.', 'Debates sobre el fútbol europeo.', 'Rumores, altas y bajas de los equipos.', 'El fútbol internacional.', 'Opiniones y conversaciones de la comunidad.'][loop.index0] }}</p>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}
