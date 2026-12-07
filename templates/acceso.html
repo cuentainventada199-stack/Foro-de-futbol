@@ -1,0 +1,44 @@
+{# Formulario de registro o inicio de sesión según la ruta. #}
+{% extends 'base.html' %}
+
+{% block body %}
+<section class="card narrow">
+  <p class="eyebrow">TU COMUNIDAD</p>
+  <h1>{{ 'Crear cuenta' if registro else 'Bienvenido de nuevo' }}</h1>
+  
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    
+    {% if registro %}
+    <label>
+      Nombre de usuario
+      <input name="nombre" required minlength="3" maxlength="40" value="{{ request.form.get('nombre','') }}">
+    </label>
+    <label>
+      Equipo favorito (opcional)
+      <input name="equipo" maxlength="60" value="{{ request.form.get('equipo','') }}">
+    </label>
+    {% endif %}
+    
+    <label>
+      Correo electrónico
+      <input type="email" name="email" required maxlength="120" value="{{ request.form.get('email','') }}">
+    </label>
+    
+    <label>
+      Contraseña
+      <input type="password" name="clave" required {% if registro %}minlength="8"{% endif %} maxlength="128">
+    </label>
+    
+    <button class="btn">
+      {{ 'Registrarme' if registro else 'Iniciar sesión' }}
+    </button>
+  </form>
+  
+  <p>
+    <a href="{{ url_for('login' if registro else 'registro') }}">
+      {{ 'Ya tengo cuenta' if registro else 'Crear una cuenta' }}
+    </a>
+  </p>
+</section>
+{% endblock %}
