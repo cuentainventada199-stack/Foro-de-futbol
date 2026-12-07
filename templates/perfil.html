@@ -1,0 +1,79 @@
+{# Datos de la cuenta y formularios de personalización y contraseña. #}
+{% extends 'base.html' %}
+
+{% block body %}
+<section class="card narrow wide">
+  <p class="eyebrow">MI CUENTA</p>
+  <h1>{{ usuario.nombre }}</h1>
+  
+  <dl>
+    <dt>Correo electrónico</dt>
+    <dd>{{ usuario.email }}</dd>
+    
+    <dt>Equipo favorito</dt>
+    <dd>{{ usuario.equipo or 'Sin especificar' }}</dd>
+    
+    <dt>Miembro desde</dt>
+    <dd>{{ usuario.fecha.strftime('%d/%m/%Y') }}</dd>
+  </dl>
+  
+  <a href="{{ url_for('publico', id=usuario.id) }}">Ver perfil público</a>
+  
+  <hr>
+  
+  <h2>Personalizar perfil</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="tipo" value="personalizar">
+    
+    <label>
+      Biografía
+      <textarea name="bio" maxlength="300">{{ usuario.bio }}</textarea>
+    </label>
+    
+    <label>
+      Equipo
+      <select name="equipo">
+        {% for e in equipos %}
+        <option {{ 'selected' if e == usuario.equipo }}>{{ e }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    
+    <label>
+      Color del avatar
+      <select name="avatar">
+        {% for a in avatares %}
+        <option {{ 'selected' if a == usuario.avatar }}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    
+    <button class="btn">Guardar perfil</button>
+  </form>
+  
+  <hr>
+  
+  <h2>Cambiar contraseña</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    
+    <label>
+      Contraseña actual
+      <input type="password" name="actual" required>
+    </label>
+    
+    <label>
+      Nueva contraseña
+      <input type="password" name="nueva" required minlength="8" maxlength="128">
+    </label>
+    
+    <label>
+      Confirmar nueva contraseña
+      <input type="password" name="confirmar" required>
+    </label>
+    
+    <button class="btn">Actualizar contraseña</button>
+  </form>
+</section>
+{% endblock %}
