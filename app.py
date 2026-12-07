@@ -67,3 +67,72 @@ def error_bd(error):
 # Devuelve una página de error con el código HTTP correspondiente.
 def error_http(error):
     return render_template('error.html', mensaje={400:'Formulario no válido. Vuelve a intentarlo.',403:'No tienes permiso para realizar esta acción.',404:'No se ha encontrado la página.'}[error.code]), error.code
+
+@app.route('/')
+# Muestra la portada o redirige al foro si ya hay sesión.
+def inicio():
+    if 'uid' in session: return redirect(url_for('feed'))
+    return render_template('inicio.html')
+
+@app.route('/registro', methods=['GET','POST'])
+# Valida los datos de registro y guarda la contraseña mediante un hash.
+def registro():
+    # Distingue la visualización del formulario de su envío.
+    if request.method == 'POST':
+        nombre = request.form.get('nombre','').strip()
+        email = request.form.get('email','').strip().lower()
+        clave = request.form.get('clave','')
+        equipo = request.form.get('equipo','').strip()
+        if not 3 <= len(nombre) <= 40 or '@' not in email or len(email)>120 or not 8 <= len(clave) <= 128 or len(equipo)>60:
+            flash('Revisa los datos. La contraseña debe tener entre 8 y 128 caracteres.', 'error')
+        else:
+            try:
+                consulta('INSERT INTO usuarios(nombre,email,clave,equipo) VALUES (%s,%s,%s,%s)', (nombre,email,generate_password_hash(clave),equipo), 'escribir')
+                flash('Cuenta creada. Ya puedes iniciar sesión.', 'ok')
+                return redirect(url_for('login'))
+            except mysql.connector.IntegrityError:
+                flash('El nombre o correo ya está registrado.', 'error')
+    return render_template('acceso.html', registro=True)
+
+@app.route('/login', methods=['GET','POST'])
+# Busca al usuario y comprueba su contraseña antes de iniciar sesión.
+def login():
+    # Distingue la visualización del formulario de su envío.
+    if request.method == 'POST':
+        usuario = consulta('SELECT * FROM usuarios WHERE email=%s', (request.form.get('email','').strip().lower(),), 'uno')
+        if usuario and check_password_hash(usuario['clave'], request.form.get('clave','')):
+            session.clear()
+            session['uid'] = usuario['id']; session['nombre'] = usuario['nombre']
+            return redirect(url_for('feed'))
+        flash('Correo o contraseña incorrectos.', 'error')
+    return render_template('acceso.html', registro=False)
+
+@app.post('/salir')
+# Cierra la sesión del usuario.
+def salir():
+    session.clear()
+    return redirect(url_for('inicio'))
+
+@app.route('/perfil', methods=['GET','POST'])
+@privado
+# Permite consultar y modificar el perfil y cambiar la contraseña.
+def perfil():
+    usuario = consulta('SELECT * FROM usuarios WHERE id=%s',(session['uid'],),'uno')
+    # Distingue la visualización del formulario de su envío.
+    if request.method == 'POST':
+        if request.form.get('tipo') == 'personalizar':
+            bio=request.form.get('bio','').strip(); equipo=request.form.get('equipo',''); avatar=request.form.get('avatar','')
+            if len(bio)>300 or equipo not in EQUIPOS or avatar not in AVATARES: abort(400)
+            consulta('UPDATE usuarios SET bio=%s,equipo=%s,avatar=%s WHERE id=%s',(bio,equipo,avatar,session['uid']),'escribir')
+            flash('Perfil actualizado.','ok'); return redirect(url_for('perfil'))
+        nueva = request.form.get('nueva','')
+        # Comprueba la contraseña actual y las condiciones de la nueva.
+        if not check_password_hash(usuario['clave'],request.form.get('actual','')) or not 8 <= len(nueva) <= 128 or nueva != request.form.get('confirmar'):
+            flash('Comprueba la contraseña actual y la confirmación de la nueva (mínimo 8 caracteres).','error')
+        else:
+            consulta('UPDATE usuarios SET clave=%s WHERE id=%s',(generate_password_hash(nueva),session['uid']),'escribir')
+            flash('Contraseña actualizada.','ok')
+            return redirect(url_for('perfil'))
+    return render_template('perfil.html', usuario=usuario)
+
+# JOIN relaciona publicaciones, autores y número de comentarios.
