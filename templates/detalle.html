@@ -1,0 +1,89 @@
+{# Vista individual del debate, sus interacciones, encuesta y comentarios. #}
+{% extends 'base.html' %}
+{% from 'macros.html' import accion,autor with context %}
+{% block body %}
+    <a href="{{ url_for('feed') }}">← Volver al foro</a>
+    <article class="card detail">
+        <span class="tag">{{ post.categoria }}</span>
+        <h1>{{ post.titulo }}</h1>
+        <div class="meta">
+            {{ autor(post) }}
+            <span>{{ post.fecha.strftime('%d/%m/%Y %H:%M') }}</span>
+        </div>
+        <p class="contenido">{{ post.contenido }}</p>
+        <div class="actions">{{ accion('like',post.id,'♥ ' ~ post.likes,post.liked) }}{{ accion('guardar',post.id,'Guardado' if post.saved else '☆ Guardar',post.saved) }}</div>
+        {% if encuesta %}
+            <section class="poll">
+                <h2>Encuesta</h2>
+                {% for o in opciones %}
+                    {% set pct=(100*o.total/total_votos)|round(1) if total_votos else 0 %}
+                    <div class="pollrow">
+                        <div class="bar" style="width:{{ pct }}%"></div>
+                        <span>{{ o.texto }} · {{ pct }}% ({{ o.total }})</span>
+                    </div>
+                    {% if not voto %}
+                        <form method="post" action="{{ url_for('votar',id=o.id) }}">
+                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                            <button class="outline">Votar</button>
+                        </form>
+                    {% elif voto.opcion_id==o.id %}
+                        <small>Tu voto</small>
+                    {% endif %}
+                {% endfor %}
+                <p>{{ total_votos }} votos</p>
+            </section>
+        {% endif %}
+        {% if post.usuario_id==session.uid %}
+            <div class="actions">
+                <a class="outline" href="{{ url_for('editar',id=post.id) }}">Editar</a>
+                <form method="post" action="{{ url_for('eliminar',id=post.id) }}" onsubmit="return confirm('¿Eliminar esta publicación y sus comentarios?')">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <button class="danger">Eliminar</button>
+                </form>
+            </div>
+        {% endif %}
+    </article>
+    <section id="comentarios">
+        <h2>Comentarios ({{ comentarios|length }})</h2>
+        <form class="card" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label>
+                Participa en el debate
+                <textarea name="contenido" required maxlength="1000" rows="3" placeholder="Escribe tu opinión…"></textarea>
+            </label>
+            <button class="btn">Publicar comentario</button>
+        </form>
+        {% for c in comentarios %}
+            <article class="card post {{ 'reply' if c.respuesta_id }}" id="c{{ c.id }}">
+                <div class="meta">
+                    {{ autor(c) }}
+                    <span>{{ c.fecha.strftime('%d/%m/%Y %H:%M') }}</span>
+                </div>
+                {% if c.respuesta_id %}
+                    <a href="#c{{ c.respuesta_id }}">En respuesta al comentario</a>
+                {% endif %}
+                <p class="contenido">{{ c.contenido }}</p>
+                {{ accion('comentario',c.id,'♥ ' ~ c.likes,c.liked) }}
+                {% if not c.respuesta_id %}
+                    <details>
+                        <summary>Responder</summary>
+                        <form method="post">
+                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                            <input type="hidden" name="respuesta_id" value="{{ c.id }}">
+                            <textarea name="contenido" required maxlength="1000"></textarea>
+                            <button class="btn">Enviar respuesta</button>
+                        </form>
+                    </details>
+                {% endif %}
+                {% if c.usuario_id==session.uid %}
+                    <form method="post" action="{{ url_for('eliminar_comentario',id=c.id) }}" onsubmit="return confirm('¿Eliminar comentario?')">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button class="danger">Eliminar comentario</button>
+                    </form>
+                {% endif %}
+            </article>
+        {% else %}
+            <p class="muted">Todavía no hay comentarios. Sé el primero.</p>
+        {% endfor %}
+    </section>
+{% endblock %}
