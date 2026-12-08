@@ -1,0 +1,36 @@
+{# Formulario para crear o editar publicaciones. #}
+{% extends 'base.html' %}
+{% block body %}
+    <section class="card narrow wide">
+        <h1>{{ 'Editar publicación' if post else 'Iniciar un debate' }}</h1>
+        <form method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label>
+                Título
+                <input name="titulo" required minlength="5" maxlength="120" value="{{ request.form.get('titulo',post.titulo if post else '') }}">
+            </label>
+            <label>
+                Categoría
+                <select name="categoria" required>
+                    {% for c in categorias %}
+                        <option {% if c==request.form.get('categoria',post.categoria if post else '') %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                Contenido
+                <textarea name="contenido" required minlength="10" maxlength="5000" rows="8">{{ request.form.get('contenido',post.contenido if post else '') }}</textarea>
+            </label>
+            {% if not post %}
+                <details>
+                    <summary>Añadir encuesta opcional</summary>
+                    {% for i in range(5) %}
+                        <input name="opcion" maxlength="100" placeholder="Opción {{ i+1 }}">
+                    {% endfor %}
+                </details>
+            {% endif %}
+            <button class="btn">Guardar publicación</button>
+            <a href="{{ url_for('feed') }}">Cancelar</a>
+        </form>
+    </section>
+{% endblock %}
