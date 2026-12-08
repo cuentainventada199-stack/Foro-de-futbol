@@ -355,3 +355,105 @@ def detalle(id):
         voto=voto,
         total_votos=sum(o['total'] for o in opciones),
     )
+
+
+@app.route('/nueva', methods=['GET', 'POST'])
+@app.route('/editar/<int:id>', methods=['GET', 'POST'])
+@privado
+# Crea o modifica una publicación comprobando los permisos y los datos.
+def editar(id=None):
+    post = obtener_post(id) if id else None
+    if post and post['usuario_id'] != session['uid']:
+        abort(403)
+    # Distingue la visualización del formulario de su envío.
+    if request.method == 'POST':
+        titulo = request.form.get('titulo', '').strip()
+        contenido = request.form.get('contenido', '').strip()
+        categoria = request.form.get('categoria', '')
+        # Recoge las opciones no vacías del formulario.
+        opciones = [x.strip() for x in request.form.getlist('opcion') if x.strip()]
+        # Valida el número, longitud y variedad de las opciones.
+        if opciones and (
+            id
+            or not 2 <= len(opciones) <= 5
+            or len(set(opciones)) != len(opciones)
+            or any(len(x) > 100 for x in opciones)
+        ):
+            flash('La encuesta necesita de 2 a 5 opciones distintas.', 'error')
+            return render_template('editar.html', post=post)
+        if (
+            not 5 <= len(titulo) <= 120
+            or not 10 <= len(contenido) <= 5000
+            or categoria not in CATEGORIAS
+        ):
+            flash(
+                'Revisa el título (5–120 caracteres), contenido (10–5000) y categoría.',
+                'error',
+            )
+        else:
+            if id:
+                consulta(
+                    'UPDATE publicaciones SET titulo=%s,contenido=%s,categoria=%s WHERE id=%s AND usuario_id=%s',
+                    (titulo, contenido, categoria, id, session['uid']),
+                    'escribir',
+                )
+            else:
+                id = consulta(
+                    'INSERT INTO publicaciones(titulo,contenido,categoria,usuario_id) VALUES (%s,%s,%s,%s)',
+                    (titulo, contenido, categoria, session['uid']),
+                    'escribir',
+                )
+            if opciones:
+                e = consulta(
+                    'INSERT INTO encuestas(publicacion_id) VALUES (%s)',
+                    (id,),
+                    'escribir',
+                )
+                for opcion in opciones:
+                    consulta(
+                        'INSERT INTO opciones_encuesta(encuesta_id,texto) VALUES (%s,%s)',
+                        (e, opcion),
+                        'escribir',
+                    )
+            flash('Publicación guardada.', 'ok')
+            return redirect(url_for('detalle', id=id))
+    return render_template('editar.html', post=post)
+
+
+@app.post('/eliminar/<int:id>')
+@privado
+# Elimina una publicación si pertenece al usuario conectado.
+def eliminar(id):
+    if obtener_post(id)['usuario_id'] != session['uid']:
+        abort(403)
+    consulta(
+        'DELETE FROM publicaciones WHERE id=%s AND usuario_id=%s',
+        (id, session['uid']),
+        'escribir',
+    )
+    flash('Publicación eliminada.', 'ok')
+    return redirect(url_for('feed'))
+
+
+@app.post('/comentario/<int:id>/eliminar')
+@privado
+# Elimina un comentario propio y desvincula sus respuestas.
+def eliminar_comentario(id):
+    comentario = consulta('SELECT * FROM comentarios WHERE id=%s', (id,), 'uno')
+    if not comentario:
+        abort(404)
+    if comentario['usuario_id'] != session['uid']:
+        abort(403)
+    consulta(
+        'UPDATE comentarios SET respuesta_id=NULL WHERE respuesta_id=%s',
+        (id,),
+        'escribir',
+    )
+    consulta(
+        'DELETE FROM comentarios WHERE id=%s AND usuario_id=%s',
+        (id, session['uid']),
+        'escribir',
+    )
+    return redirect(
+        url_for('detalle', id=comentario['publicacion_id']) + '#comentarios'
+    )
