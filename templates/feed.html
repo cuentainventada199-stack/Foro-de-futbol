@@ -1,0 +1,67 @@
+{# Listado de debates, filtros, búsqueda y tendencias. #}
+{% extends 'base.html' %}
+{% from 'macros.html' import accion,autor with context %}
+{% block body %}
+    <section class="heading">
+        <div>
+            <p class="eyebrow">FÚTBOL / DEBATE</p>
+            <h1>{{ {'favoritos':'Guardados','tendencias':'Tendencias'}.get(vista,'El vestuario') }}</h1>
+            <p>Los debates de la comunidad, en un solo lugar.</p>
+        </div>
+        <a class="btn" href="{{ url_for('editar') }}">+ Nueva publicación</a>
+    </section>
+    <div class="layout">
+        <aside class="card">
+            <h3>Explorar</h3>
+            <a class="category" href="{{ url_for('feed',vista='tendencias') }}">↗ Tendencias</a>
+            <a class="category" href="{{ url_for('feed',vista='favoritos') }}">☆ Guardados</a>
+            <hr>
+            <h3>Categorías</h3>
+            <a class="category {{ 'active' if not categoria }}" href="{{ url_for('feed',buscar=buscar,vista=vista) }}">Todas</a>
+            {% for c in categorias %}
+                <a class="category {{ 'active' if categoria==c }}" href="{{ url_for('feed',categoria=c,buscar=buscar,vista=vista) }}">{{ c }}</a>
+            {% endfor %}
+        </aside>
+        <section>
+            <form class="search" method="get">
+                <input type="hidden" name="vista" value="{{ vista }}">
+                <input type="hidden" name="categoria" value="{{ categoria }}">
+                <input name="buscar" placeholder="Buscar debates…" value="{{ buscar }}">
+                <button class="btn">Buscar</button>
+            </form>
+            <p class="muted">{{ posts|length }} publicaciones</p>
+            {% for p in posts %}
+                <article class="card post">
+                    <div class="meta">
+                        <span class="tag">{{ p.categoria }}</span>
+                        <span>{{ p.fecha.strftime('%d/%m/%Y %H:%M') }}</span>
+                    </div>
+                    <h2>
+                        <a href="{{ url_for('detalle',id=p.id) }}">{{ p.titulo }}</a>
+                    </h2>
+                    <p>{{ p.contenido|truncate(220) }}</p>
+                    <div class="actions">{{ accion('like',p.id,'♥ ' ~ p.likes,p.liked) }}{{ accion('guardar',p.id,'Guardado' if p.saved else '☆ Guardar',p.saved) }}</div>
+                    <div class="meta">
+                        {{ autor(p) }}
+                        <a href="{{ url_for('detalle',id=p.id) }}">{{ p.total }} comentarios · Leer debate →</a>
+                    </div>
+                </article>
+            {% else %}
+                <div class="card">
+                    <h3>No hay publicaciones</h3>
+                    <p>Prueba otro filtro o inicia un nuevo debate.</p>
+                </div>
+            {% endfor %}
+        </section>
+        <aside class="card trends">
+            <h3>En tendencia</h3>
+            {% for t in tendencias %}
+                <p>
+                    <a href="{{ url_for('detalle',id=t.id) }}">{{ t.titulo }}</a>
+                    <br>
+                    <small>{{ t.puntos }} interacciones</small>
+                </p>
+            {% endfor %}
+        </aside>
+    </div>
+{% endblock %}
