@@ -1,0 +1,55 @@
+{# Plantilla común: navegación, mensajes de Flask y contenido de cada página. #}
+
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}FootballTalk{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+
+<body>
+    <header>
+        <nav>
+            <a class="logo" href="{{ url_for('inicio') }}">
+                <span>FT</span> FootballTalk
+            </a>
+
+            <div class="navlinks">
+                {% if session.uid %}
+                    <a href="{{ url_for('feed') }}">Foro</a>
+                    <a href="{{ url_for('feed', vista='favoritos') }}">Guardados</a>
+                    <a href="{{ url_for('avisos') }}">Avisos</a>
+                    <a href="{{ url_for('perfil') }}">{{ session.nombre }}</a>
+
+                    <form method="post" action="{{ url_for('salir') }}">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button class="quiet">Salir</button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('login') }}">Iniciar sesión</a>
+                    <a class="btn" href="{{ url_for('registro') }}">Registrarse</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        {% for tipo, mensaje in get_flashed_messages(with_categories=true) %}
+            <div class="alert {{ tipo }}" role="alert">
+                {{ mensaje }}
+            </div>
+        {% endfor %}
+
+        {% block body %}
+        {% endblock %}
+    </main>
+
+    <footer>
+        FootballTalk · El fútbol se vive, se habla y se comparte.
+    </footer>
+</body>
+
+</html>
