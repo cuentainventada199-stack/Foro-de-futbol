@@ -457,3 +457,85 @@ def eliminar_comentario(id):
     return redirect(
         url_for('detalle', id=comentario['publicacion_id']) + '#comentarios'
     )
+
+
+# Recursos visuales: catálogo fijo, sin URLs introducidas por usuarios.
+EQUIPOS = [
+    '',
+    'Real Madrid',
+    'FC Barcelona',
+    'Atlético de Madrid',
+    'Real Betis',
+    'Sevilla FC',
+    'Valencia CF',
+    'Athletic Club',
+    'Otro',
+]
+AVATARES = ['verde', 'azul', 'rojo', 'dorado', 'morado']
+
+
+# Comprueba si el usuario ha dado like o guardado la publicación.
+def estado_post(p):
+    for tabla, campo in [('likes_publicaciones', 'liked'), ('favoritos', 'saved')]:
+        p[campo] = bool(
+            consulta(
+                f'SELECT 1 FROM {tabla} WHERE usuario_id=%s AND publicacion_id=%s',
+                (session['uid'], p['id']),
+                'uno',
+            )
+        )
+
+
+# Crea una notificación para otro usuario, evitando avisos a uno mismo.
+def avisar(usuario, id, texto):
+    if usuario != session['uid']:
+        consulta(
+            'INSERT INTO notificaciones(usuario_id,publicacion_id,texto) VALUES (%s,%s,%s)',
+            (usuario, id, session['nombre'] + ' ' + texto),
+            'escribir',
+        )
+
+
+@app.post('/interaccion/<tipo>/<int:id>')
+@privado
+# Alterna likes y favoritos según exista o no el registro correspondiente.
+def interaccion(tipo, id):
+    # Limita las tablas y columnas a los tipos de interacción permitidos.
+    tablas = {
+        'like': ('likes_publicaciones', 'publicacion_id'),
+        'guardar': ('favoritos', 'publicacion_id'),
+        'comentario': ('likes_comentarios', 'comentario_id'),
+    }
+    if tipo not in tablas:
+        abort(404)
+    tabla, col = tablas[tipo]
+    objeto = (
+        consulta('SELECT * FROM comentarios WHERE id=%s', (id,), 'uno')
+        if tipo == 'comentario'
+        else obtener_post(id)
+    )
+    if not objeto:
+        abort(404)
+    post_id = objeto['publicacion_id'] if tipo == 'comentario' else id
+    datos = (session['uid'], id)
+    # Si la interacción ya existe, se elimina; si no, se crea.
+    if consulta(
+        f'SELECT 1 FROM {tabla} WHERE usuario_id=%s AND {col}=%s', datos, 'uno'
+    ):
+        consulta(
+            f'DELETE FROM {tabla} WHERE usuario_id=%s AND {col}=%s', datos, 'escribir'
+        )
+    else:
+        consulta(
+            f'INSERT IGNORE INTO {tabla}(usuario_id,{col}) VALUES (%s,%s)',
+            datos,
+            'escribir',
+        )
+        if tipo != 'guardar':
+            avisar(
+                objeto['usuario_id'],
+                post_id,
+                'ha dado me gusta a tu '
+                + ('comentario' if tipo == 'comentario' else 'publicación'),
+            )
+    return redirect(url_for('detalle', id=post_id))
