@@ -1,0 +1,34 @@
+{# Información pública del usuario y sus publicaciones. #}
+
+{% extends 'base.html' %}
+
+{% block body %}
+
+<section class="card">
+    <b class="avatar grande {{ usuario.avatar }}">
+        {{ usuario.nombre[0]|upper }}
+    </b>
+
+    <h1>{{ usuario.nombre }}</h1>
+
+    <p>{{ usuario.equipo or 'Sin equipo favorito' }}</p>
+    <p>{{ usuario.bio or 'Sin biografía' }}</p>
+
+    <p>
+        {{ posts|length }} publicaciones ·
+        {{ total }} comentarios ·
+        Desde {{ usuario.fecha.strftime('%d/%m/%Y') }}
+    </p>
+</section>
+
+<h2>Publicaciones</h2>
+
+{% for p in posts %}
+    <article class="card post">
+        <a href="{{ url_for('detalle', id=p.id) }}">
+            {{ p.titulo }}
+        </a>
+    </article>
+{% endfor %}
+
+{% endblock %}
