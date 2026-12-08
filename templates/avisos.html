@@ -1,0 +1,27 @@
+{# Lista de avisos del usuario y formulario para marcarlos como leídos. #}
+
+{% extends 'base.html' %}
+
+{% block body %}
+
+<h1>Notificaciones</h1>
+
+<form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn">Marcar todas como leídas</button>
+</form>
+
+{% for a in avisos %}
+    <article class="card post {{ 'unread' if not a.leida }}">
+        <a href="{{ url_for('detalle', id=a.publicacion_id) }}">
+            {{ a.texto }}
+        </a>
+        <p class="muted">
+            {{ a.fecha }} · {{ 'Leída' if a.leida else 'Nueva' }}
+        </p>
+    </article>
+{% else %}
+    <p>No tienes avisos.</p>
+{% endfor %}
+
+{% endblock %}
