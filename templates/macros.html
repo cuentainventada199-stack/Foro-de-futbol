@@ -1,0 +1,20 @@
+{# Componentes reutilizables para acciones y datos del autor. #}
+
+{% macro accion(tipo, id, texto, activo=false) %}
+    <form method="post" action="{{ url_for('interaccion', tipo=tipo, id=id) }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="outline {{ 'active' if activo }}">
+            {{ texto }}
+        </button>
+    </form>
+{% endmacro %}
+
+{% macro autor(p) %}
+    <a class="author" href="{{ url_for('publico', id=p.usuario_id) }}">
+        <b class="avatar {{ p.avatar }}">
+            {{ p.nombre[0]|upper }}
+        </b>
+        {{ p.nombre }}
+        <small>{{ p.equipo }}</small>
+    </a>
+{% endmacro %}
