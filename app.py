@@ -1,7 +1,16 @@
 import os
 import secrets
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, abort
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    abort,
+)
 from werkzeug.security import generate_password_hash, check_password_hash
 import mysql.connector
 
@@ -11,18 +20,27 @@ app.secret_key = os.getenv('SECRET_KEY') or secrets.token_hex(32)
 # Categorías disponibles para clasificar los debates.
 CATEGORIAS = ['LaLiga', 'Champions League', 'Fichajes', 'Selecciones', 'Debate general']
 
+
 # Cada consulta abre y cierra su propia conexión.
 # Ejecuta consultas parametrizadas y devuelve filas o el identificador de una inserción.
 def consulta(sql, datos=(), modo='todos'):
     # Conecta con MariaDB usando la configuración del entorno.
-    conexion = mysql.connector.connect(host=os.getenv('DB_HOST', '127.0.0.1'), port=int(os.getenv('DB_PORT', '3306')), user=os.getenv('DB_USER', 'root'), password=os.getenv('DB_PASSWORD', ''), database='footballtalk')
+    conexion = mysql.connector.connect(
+        host=os.getenv('DB_HOST', '127.0.0.1'),
+        port=int(os.getenv('DB_PORT', '3306')),
+        user=os.getenv('DB_USER', 'root'),
+        password=os.getenv('DB_PASSWORD', ''),
+        database='footballtalk',
+    )
     # El cursor devuelve cada fila como un diccionario.
     cursor = conexion.cursor(dictionary=True)
     try:
         # Envía la consulta y sus parámetros por separado.
         cursor.execute(sql, datos)
-        if modo == 'uno': return cursor.fetchone()
-        if modo == 'todos': return cursor.fetchall()
+        if modo == 'uno':
+            return cursor.fetchone()
+        if modo == 'todos':
+            return cursor.fetchall()
         # Confirma los cambios para que queden guardados.
         conexion.commit()
         return cursor.lastrowid
@@ -30,6 +48,7 @@ def consulta(sql, datos=(), modo='todos'):
         # Libera los recursos utilizados por la consulta.
         cursor.close()
         conexion.close()
+
 
 # Protege las páginas privadas y los formularios POST.
 # Comprueba que hay una sesión iniciada antes de acceder a una ruta privada.
@@ -40,72 +59,124 @@ def privado(funcion):
             flash('Inicia sesión para continuar.', 'error')
             return redirect(url_for('login'))
         return funcion(*args, **kwargs)
+
     return wrapper
+
 
 @app.context_processor
 # Proporciona datos comunes a las plantillas, incluido el token del formulario.
 def contexto():
-    if 'csrf' not in session: session['csrf'] = secrets.token_hex(24)
-    return dict(categorias=CATEGORIAS, csrf=session['csrf'], equipos=EQUIPOS, avatares=AVATARES)
+    if 'csrf' not in session:
+        session['csrf'] = secrets.token_hex(24)
+    return dict(
+        categorias=CATEGORIAS, csrf=session['csrf'], equipos=EQUIPOS, avatares=AVATARES
+    )
+
 
 @app.before_request
 # Comprueba el token CSRF de las peticiones POST.
 def comprobar_formulario():
     # Distingue la visualización del formulario de su envío.
-    if request.method == 'POST' and (not session.get('csrf') or not secrets.compare_digest(session['csrf'], request.form.get('csrf', ''))):
+    if request.method == 'POST' and (
+        not session.get('csrf')
+        or not secrets.compare_digest(session['csrf'], request.form.get('csrf', ''))
+    ):
         abort(400)
+
 
 @app.errorhandler(mysql.connector.Error)
 # Muestra un error controlado si falla la conexión o una consulta SQL.
 def error_bd(error):
     app.logger.error('Error de base de datos: %s', error)
-    return render_template('error.html', mensaje='No se ha podido completar la operación. Comprueba que MySQL está iniciado y la base de datos importada.'), 503
+    return (
+        render_template(
+            'error.html',
+            mensaje='No se ha podido completar la operación. Comprueba que MySQL está iniciado y la base de datos importada.',
+        ),
+        503,
+    )
+
 
 @app.errorhandler(400)
 @app.errorhandler(403)
 @app.errorhandler(404)
 # Devuelve una página de error con el código HTTP correspondiente.
 def error_http(error):
-    return render_template('error.html', mensaje={400:'Formulario no válido. Vuelve a intentarlo.',403:'No tienes permiso para realizar esta acción.',404:'No se ha encontrado la página.'}[error.code]), error.code
+    return (
+        render_template(
+            'error.html',
+            mensaje={
+                400: 'Formulario no válido. Vuelve a intentarlo.',
+                403: 'No tienes permiso para realizar esta acción.',
+                404: 'No se ha encontrado la página.',
+            }[error.code],
+        ),
+        error.code,
+    )
+
 
 @app.route('/')
 # Muestra la portada o redirige al foro si ya hay sesión.
 def inicio():
-    if 'uid' in session: return redirect(url_for('feed'))
+    if 'uid' in session:
+        return redirect(url_for('feed'))
     return render_template('inicio.html')
 
-@app.route('/registro', methods=['GET','POST'])
+
+@app.route('/registro', methods=['GET', 'POST'])
 # Valida los datos de registro y guarda la contraseña mediante un hash.
 def registro():
     # Distingue la visualización del formulario de su envío.
     if request.method == 'POST':
-        nombre = request.form.get('nombre','').strip()
-        email = request.form.get('email','').strip().lower()
-        clave = request.form.get('clave','')
-        equipo = request.form.get('equipo','').strip()
-        if not 3 <= len(nombre) <= 40 or '@' not in email or len(email)>120 or not 8 <= len(clave) <= 128 or len(equipo)>60:
-            flash('Revisa los datos. La contraseña debe tener entre 8 y 128 caracteres.', 'error')
+        nombre = request.form.get('nombre', '').strip()
+        email = request.form.get('email', '').strip().lower()
+        clave = request.form.get('clave', '')
+        equipo = request.form.get('equipo', '').strip()
+        if (
+            not 3 <= len(nombre) <= 40
+            or '@' not in email
+            or len(email) > 120
+            or not 8 <= len(clave) <= 128
+            or len(equipo) > 60
+        ):
+            flash(
+                'Revisa los datos. La contraseña debe tener entre 8 y 128 caracteres.',
+                'error',
+            )
         else:
             try:
-                consulta('INSERT INTO usuarios(nombre,email,clave,equipo) VALUES (%s,%s,%s,%s)', (nombre,email,generate_password_hash(clave),equipo), 'escribir')
+                consulta(
+                    'INSERT INTO usuarios(nombre,email,clave,equipo) VALUES (%s,%s,%s,%s)',
+                    (nombre, email, generate_password_hash(clave), equipo),
+                    'escribir',
+                )
                 flash('Cuenta creada. Ya puedes iniciar sesión.', 'ok')
                 return redirect(url_for('login'))
             except mysql.connector.IntegrityError:
                 flash('El nombre o correo ya está registrado.', 'error')
     return render_template('acceso.html', registro=True)
 
-@app.route('/login', methods=['GET','POST'])
+
+@app.route('/login', methods=['GET', 'POST'])
 # Busca al usuario y comprueba su contraseña antes de iniciar sesión.
 def login():
     # Distingue la visualización del formulario de su envío.
     if request.method == 'POST':
-        usuario = consulta('SELECT * FROM usuarios WHERE email=%s', (request.form.get('email','').strip().lower(),), 'uno')
-        if usuario and check_password_hash(usuario['clave'], request.form.get('clave','')):
+        usuario = consulta(
+            'SELECT * FROM usuarios WHERE email=%s',
+            (request.form.get('email', '').strip().lower(),),
+            'uno',
+        )
+        if usuario and check_password_hash(
+            usuario['clave'], request.form.get('clave', '')
+        ):
             session.clear()
-            session['uid'] = usuario['id']; session['nombre'] = usuario['nombre']
+            session['uid'] = usuario['id']
+            session['nombre'] = usuario['nombre']
             return redirect(url_for('feed'))
         flash('Correo o contraseña incorrectos.', 'error')
     return render_template('acceso.html', registro=False)
+
 
 @app.post('/salir')
 # Cierra la sesión del usuario.
@@ -113,26 +184,174 @@ def salir():
     session.clear()
     return redirect(url_for('inicio'))
 
-@app.route('/perfil', methods=['GET','POST'])
+
+@app.route('/perfil', methods=['GET', 'POST'])
 @privado
 # Permite consultar y modificar el perfil y cambiar la contraseña.
 def perfil():
-    usuario = consulta('SELECT * FROM usuarios WHERE id=%s',(session['uid'],),'uno')
+    usuario = consulta('SELECT * FROM usuarios WHERE id=%s', (session['uid'],), 'uno')
     # Distingue la visualización del formulario de su envío.
     if request.method == 'POST':
         if request.form.get('tipo') == 'personalizar':
-            bio=request.form.get('bio','').strip(); equipo=request.form.get('equipo',''); avatar=request.form.get('avatar','')
-            if len(bio)>300 or equipo not in EQUIPOS or avatar not in AVATARES: abort(400)
-            consulta('UPDATE usuarios SET bio=%s,equipo=%s,avatar=%s WHERE id=%s',(bio,equipo,avatar,session['uid']),'escribir')
-            flash('Perfil actualizado.','ok'); return redirect(url_for('perfil'))
-        nueva = request.form.get('nueva','')
+            bio = request.form.get('bio', '').strip()
+            equipo = request.form.get('equipo', '')
+            avatar = request.form.get('avatar', '')
+            if len(bio) > 300 or equipo not in EQUIPOS or avatar not in AVATARES:
+                abort(400)
+            consulta(
+                'UPDATE usuarios SET bio=%s,equipo=%s,avatar=%s WHERE id=%s',
+                (bio, equipo, avatar, session['uid']),
+                'escribir',
+            )
+            flash('Perfil actualizado.', 'ok')
+            return redirect(url_for('perfil'))
+        nueva = request.form.get('nueva', '')
         # Comprueba la contraseña actual y las condiciones de la nueva.
-        if not check_password_hash(usuario['clave'],request.form.get('actual','')) or not 8 <= len(nueva) <= 128 or nueva != request.form.get('confirmar'):
-            flash('Comprueba la contraseña actual y la confirmación de la nueva (mínimo 8 caracteres).','error')
+        if (
+            not check_password_hash(usuario['clave'], request.form.get('actual', ''))
+            or not 8 <= len(nueva) <= 128
+            or nueva != request.form.get('confirmar')
+        ):
+            flash(
+                'Comprueba la contraseña actual y la confirmación de la nueva (mínimo 8 caracteres).',
+                'error',
+            )
         else:
-            consulta('UPDATE usuarios SET clave=%s WHERE id=%s',(generate_password_hash(nueva),session['uid']),'escribir')
-            flash('Contraseña actualizada.','ok')
+            consulta(
+                'UPDATE usuarios SET clave=%s WHERE id=%s',
+                (generate_password_hash(nueva), session['uid']),
+                'escribir',
+            )
+            flash('Contraseña actualizada.', 'ok')
             return redirect(url_for('perfil'))
     return render_template('perfil.html', usuario=usuario)
 
+
 # JOIN relaciona publicaciones, autores y número de comentarios.
+@app.get('/feed')
+@privado
+# Obtiene publicaciones aplicando búsqueda, filtros y orden de visualización.
+def feed():
+    categoria = request.args.get('categoria', '')
+    buscar = request.args.get('buscar', '').strip()
+    # La consulta reúne publicaciones y datos de sus autores.
+    sql = 'SELECT p.*, u.nombre,u.avatar,u.equipo, (SELECT COUNT(*) FROM likes_publicaciones l WHERE l.publicacion_id=p.id) AS likes, (SELECT COUNT(*) FROM comentarios c WHERE c.publicacion_id=p.id) AS total FROM publicaciones p JOIN usuarios u ON p.usuario_id=u.id WHERE 1=1'
+    datos = []
+    if categoria in CATEGORIAS:
+        sql += ' AND p.categoria=%s'
+        datos.append(categoria)
+    if buscar:
+        sql += ' AND (p.titulo LIKE %s OR p.contenido LIKE %s)'
+        datos.extend(['%' + buscar + '%'] * 2)
+    vista = request.args.get('vista', '')
+    if vista == 'favoritos':
+        sql += ' AND EXISTS (SELECT 1 FROM favoritos f WHERE f.publicacion_id=p.id AND f.usuario_id=%s)'
+        datos.append(session['uid'])
+    # Selecciona el orden según la vista solicitada.
+    orden = (
+        ' ORDER BY (likes+total) DESC,p.fecha DESC'
+        if vista == 'tendencias'
+        else ' ORDER BY p.fecha DESC,p.id DESC'
+    )
+    posts = consulta(sql + orden, tuple(datos))
+    for p in posts:
+        estado_post(p)
+    tendencias = consulta(
+        'SELECT p.id,p.titulo,(SELECT COUNT(*) FROM likes_publicaciones WHERE publicacion_id=p.id)+(SELECT COUNT(*) FROM comentarios WHERE publicacion_id=p.id) AS puntos FROM publicaciones p ORDER BY puntos DESC,p.id DESC LIMIT 5'
+    )
+    return render_template(
+        'feed.html',
+        posts=posts,
+        categoria=categoria,
+        buscar=buscar,
+        vista=vista,
+        tendencias=tendencias,
+    )
+
+
+# Busca una publicación junto con los datos de su autor.
+def obtener_post(id):
+    post = consulta(
+        'SELECT p.*,u.nombre,u.avatar,u.equipo FROM publicaciones p JOIN usuarios u ON p.usuario_id=u.id WHERE p.id=%s',
+        (id,),
+        'uno',
+    )
+    if not post:
+        abort(404)
+    return post
+
+
+@app.route('/publicacion/<int:id>', methods=['GET', 'POST'])
+@privado
+# Muestra el debate y procesa los comentarios enviados.
+def detalle(id):
+    post = obtener_post(id)
+    # Distingue la visualización del formulario de su envío.
+    if request.method == 'POST':
+        contenido = request.form.get('contenido', '').strip()
+        if not 1 <= len(contenido) <= 1000:
+            flash('Escribe un comentario de hasta 1000 caracteres.', 'error')
+        else:
+            # Identifica el comentario al que se responde, si existe.
+            padre = request.form.get('respuesta_id', type=int)
+            anterior = (
+                consulta(
+                    'SELECT * FROM comentarios WHERE id=%s AND publicacion_id=%s',
+                    (padre, id),
+                    'uno',
+                )
+                if padre
+                else None
+            )
+            if padre and (not anterior or anterior['respuesta_id']):
+                abort(400)
+            consulta(
+                'INSERT INTO comentarios(publicacion_id,usuario_id,contenido,respuesta_id) VALUES (%s,%s,%s,%s)',
+                (id, session['uid'], contenido, padre),
+                'escribir',
+            )
+            avisar(post['usuario_id'], id, 'ha comentado tu publicación')
+            if anterior and anterior['usuario_id'] != post['usuario_id']:
+                avisar(anterior['usuario_id'], id, 'ha respondido a tu comentario')
+            return redirect(url_for('detalle', id=id) + '#comentarios')
+    comentarios = consulta(
+        'SELECT c.*,u.nombre,u.avatar,u.equipo,(SELECT COUNT(*) FROM likes_comentarios WHERE comentario_id=c.id) AS likes FROM comentarios c JOIN usuarios u ON c.usuario_id=u.id WHERE c.publicacion_id=%s ORDER BY c.fecha,c.id',
+        (id,),
+    )
+    estado_post(post)
+    post['likes'] = consulta(
+        'SELECT COUNT(*) AS n FROM likes_publicaciones WHERE publicacion_id=%s',
+        (id,),
+        'uno',
+    )['n']
+    for c in comentarios:
+        c['liked'] = bool(
+            consulta(
+                'SELECT 1 FROM likes_comentarios WHERE comentario_id=%s AND usuario_id=%s',
+                (c['id'], session['uid']),
+                'uno',
+            )
+        )
+    # Busca si la publicación tiene una encuesta asociada.
+    encuesta = consulta('SELECT * FROM encuestas WHERE publicacion_id=%s', (id,), 'uno')
+    opciones = []
+    voto = None
+    if encuesta:
+        opciones = consulta(
+            'SELECT o.*, (SELECT COUNT(*) FROM votos WHERE opcion_id=o.id) AS total FROM opciones_encuesta o WHERE encuesta_id=%s',
+            (encuesta['id'],),
+        )
+        voto = consulta(
+            'SELECT opcion_id FROM votos WHERE encuesta_id=%s AND usuario_id=%s',
+            (encuesta['id'], session['uid']),
+            'uno',
+        )
+    return render_template(
+        'detalle.html',
+        post=post,
+        comentarios=comentarios,
+        encuesta=encuesta,
+        opciones=opciones,
+        voto=voto,
+        total_votos=sum(o['total'] for o in opciones),
+    )
